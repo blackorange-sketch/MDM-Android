@@ -466,7 +466,9 @@ fn pause(c: &Core, id: &str) -> Result<Value, String> {
     } else if let Some(n) = http_id(id) {
         let mut items = c.items.lock().unwrap();
         let it = items.http.iter_mut().find(|i| i.id == n).ok_or("not in the list")?;
-        if let Some(dl) = it.dl.take() {
+        // The engine is still saving what it received (`State::Stopping`): the download stays
+        // here until it reports `Cancelled`, and resuming waits for that.
+        if let Some(dl) = &it.dl {
             dl.cancel();
             it.status = "paused";
             it.speed = 0;
@@ -481,6 +483,10 @@ fn resume(c: &'static Core, id: &str) -> Result<Value, String> {
     } else if let Some(n) = http_id(id) {
         let mut items = c.items.lock().unwrap();
         let it = items.http.iter_mut().find(|i| i.id == n).ok_or("not in the list")?;
+        refresh(it);
+        if it.dl.is_some() && it.status == "paused" {
+            return Err("still saving, try again in a moment".to_owned());
+        }
         if it.dl.is_none() && it.status != "done" {
             it.error = None;
             start_http(c, it);
@@ -570,9 +576,9 @@ fn refresh(it: &mut HttpItem) {
         State::Downloading | State::Verifying | State::Merging | State::Completing => {
             "downloading"
         }
+        State::Stopping | State::Cancelled => "paused",
         State::Done => "done",
         State::Failed => "error",
-        State::Cancelled => "paused",
     };
     if matches!(s.state, State::Done | State::Failed | State::Cancelled) {
         it.error = s.error.clone();
