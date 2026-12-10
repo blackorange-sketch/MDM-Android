@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">MDM</string>
+    <string name="add">Додати</string>
+    <string name="add_title">Нове завантаження</string>
+    <string name="link_hint">Посилання або magnet</string>
+    <string name="paste">Вставити</string>
+    <string name="pick_torrent">Файл .torrent</string>
+    <string name="download">Завантажити</string>
+    <string name="cancel">Скасувати</string>
+    <string name="pause">Пауза</string>
+    <string name="resume">Продовжити</string>
+    <string name="remove">Видалити</string>
+    <string name="empty_title">Поки що немає завантажень</string>
+    <string name="empty_hint">Натисни «Додати» або поділися посиланням з MDM</string>
+    <string name="status_connecting">З’єднання</string>
+    <string name="status_downloading">Завантаження</string>
+    <string name="status_paused">Призупинено</string>
+    <string name="status_done">Готово</string>
+    <string name="status_error">Помилка</string>
+    <string name="status_checking">Перевірка файлів</string>
+    <string name="status_resolving">Шукаю файли…</string>
+    <string name="status_choose">Оберіть файли</string>
+    <string name="choose_files_title">Оберіть файли</string>
+    <string name="select_all">Усі</string>
+    <string name="select_none">Жодного</string>
+    <string name="selected_of">Обрано %1$s із %2$s</string>
+    <string name="start">Почати</string>
+    <string name="loading">Завантаження…</string>
+    <string name="storage_title">Доступ до папки Download</string>
+    <string name="storage_text">Щоб зберігати файли в папку Download, MDM потрібен доступ до файлів. Доти він зберігає у власну папку.</string>
+    <string name="allow">Дозволити</string>
+    <string name="later">Пізніше</string>
+    <string name="notif_active">%1$d активних · %2$s/с</string>
+    <string name="notif_starting">Запуск…</string>
+    <string name="notif_channel">Завантаження</string>
+</resources>

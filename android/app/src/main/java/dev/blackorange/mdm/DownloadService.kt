@@ -22,11 +22,11 @@ class DownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW),
         )
         startForeground(
             ID,
-            notification("Starting…"),
+            notification(getString(R.string.notif_starting)),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
         )
         if (!running) {
@@ -39,7 +39,7 @@ class DownloadService : Service() {
                     val speed = active.sumOf { it.speed }
                     manager.notify(
                         ID,
-                        notification("${active.size} active · ${formatSize(speed)}/s"),
+                        notification(getString(R.string.notif_active, active.size, formatSize(speed))),
                     )
                     Thread.sleep(2000)
                 }
@@ -61,7 +61,7 @@ class DownloadService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_download)
             .setContentTitle("MDM")
             .setContentText(text)
             .setContentIntent(open)

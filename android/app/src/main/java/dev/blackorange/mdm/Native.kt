@@ -56,6 +56,25 @@ object Native {
     /** New downloads go to [path] (existing ones keep their folder). */
     fun setDownloadDir(path: String) = request("set_download_dir", JSONObject().put("path", path))
 
+    /** The files of a torrent that is waiting for the person's choice. */
+    fun torrentFiles(id: String): TorrentInfo? {
+        val o = JSONObject(request("torrent_files", JSONObject().put("id", id)))
+        if (o.has("error")) return null
+        val arr = o.getJSONArray("files")
+        return TorrentInfo(
+            name = o.getString("name"),
+            total = o.getLong("total"),
+            files = List(arr.length()) { i ->
+                val f = arr.getJSONObject(i)
+                TorrentFile(f.getInt("index"), f.getString("path"), f.getLong("size"))
+            },
+        )
+    }
+
+    /** Starts the torrent with these files ([TorrentFile.index]). */
+    fun torrentStart(id: String, files: List<Int>) =
+        request("torrent_start", JSONObject().put("id", id).put("files", JSONArray(files)))
+
     fun pause(id: String) = request("pause", JSONObject().put("id", id))
 
     fun resume(id: String) = request("resume", JSONObject().put("id", id))
@@ -87,6 +106,10 @@ object Native {
     fun errorOf(answer: String): String? =
         runCatching { JSONObject(answer).optString("error").ifEmpty { null } }.getOrNull()
 }
+
+data class TorrentFile(val index: Int, val path: String, val size: Long)
+
+data class TorrentInfo(val name: String, val total: Long, val files: List<TorrentFile>)
 
 data class Item(
     val id: String,

@@ -18,7 +18,7 @@ use jni::sys::jstring;
 use mdm_engine::state::state_path;
 use mdm_engine::download::State;
 use mdm_engine::{Destination, Download, Options, Request};
-use mdm_torrent::{Config, Phase, Source, Torrents};
+use mdm_torrent::{Config, Meta, Phase, Source, Torrents};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -58,9 +58,11 @@ struct HttpItem {
     speed: u64,
 }
 
+/// A magnet or .torrent being looked up; once `meta` is there, the person chooses its files.
 struct Pending {
     id: u64,
     label: String,
+    meta: Option<Meta>,
     error: Option<String>,
 }
 
@@ -163,7 +165,9 @@ fn init(data: PathBuf, dir: PathBuf) -> Result<(), String> {
         .enable_all()
         .build()
         .map_err(|e| e.to_string())?;
-    let cfg = Config::new(data.join("torrents"));
+    let mut cfg = Config::new(data.join("torrents"));
+    // Plain paths in the person's own folders: no app-granted file handles here.
+    cfg.require_authorization = false;
     let torrents = rt
         .block_on(Torrents::start(cfg))
         .map_err(|e| format!("torrent session: {e}"))?;
@@ -220,6 +224,15 @@ fn dispatch(method: &str, args: &str) -> Result<Value, String> {
     match method {
         // A link: http(s)/ftp go to the engine, a magnet to the torrent session.
         "add" => add(c, text("link")?.trim()),
+        "torrent_files" => torrent_files(c, &text("id")?),
+        "torrent_start" => {
+            let files = a.get("files").and_then(Value::as_array).map(|v| {
+                v.iter()
+                    .filter_map(|n| n.as_u64().map(|n| n as usize))
+                    .collect::<Vec<_>>()
+            });
+            torrent_start(c, &text("id")?, files)
+        }
         "add_torrent_file" => add_torrent_file(c, Path::new(&text("path")?)),
         "list" => Ok(list(c)),
         "pause" => pause(c, &text("id")?),
@@ -283,7 +296,8 @@ fn add_torrent_file(c: &'static Core, path: &Path) -> Result<Value, String> {
     Ok(add_torrent(c, Source::File(bytes), label))
 }
 
-/// Looks the torrent up (a magnet asks the swarm) and starts it, in the background.
+/// Looks the torrent up (a magnet asks the swarm), in the background. It does not start: the
+/// person sees its files first (`torrent_files`) and starts it (`torrent_start`).
 fn add_torrent(c: &'static Core, src: Source, label: String) -> Value {
     let id = {
         let mut items = c.items.lock().unwrap();
@@ -292,42 +306,86 @@ fn add_torrent(c: &'static Core, src: Source, label: String) -> Value {
         items.pending.push(Pending {
             id,
             label,
+            meta: None,
             error: None,
         });
         id
     };
     c.rt.spawn(async move {
-        let res = resolve_and_start(c, &src).await;
+        let res = c.torrents.metadata(&src, METADATA_WAIT, None).await;
         let mut items = c.items.lock().unwrap();
-        match res {
-            Ok((hash, name)) => {
-                items.names.insert(hash, name);
-                items.pending.retain(|p| p.id != id);
-                save(c, &mut items);
-            }
-            Err(e) => {
-                if let Some(p) = items.pending.iter_mut().find(|p| p.id == id) {
-                    p.error = Some(e);
+        // Gone from the list meanwhile (the person cancelled): nothing to keep.
+        if let Some(p) = items.pending.iter_mut().find(|p| p.id == id) {
+            match res {
+                Ok(meta) => {
+                    p.label = meta.name.clone();
+                    p.meta = Some(meta);
                 }
+                Err(e) => p.error = Some(e.to_string()),
             }
         }
     });
     json!({ "id": format!("pend:{id}") })
 }
 
-async fn resolve_and_start(c: &Core, src: &Source) -> Result<(String, String), String> {
-    let meta = c
-        .torrents
-        .metadata(src, METADATA_WAIT, None)
-        .await
-        .map_err(|e| e.to_string())?;
-    let folder = meta.folder_in(&c.dir.lock().unwrap());
+fn pending_id(id: &str) -> Result<u64, String> {
+    id.strip_prefix("pend:")
+        .and_then(|n| n.parse().ok())
+        .ok_or_else(|| "not a torrent waiting for its files".to_owned())
+}
+
+/// The files of a looked-up torrent: `index` is what `torrent_start` takes back.
+fn torrent_files(c: &Core, id: &str) -> Result<Value, String> {
+    let n = pending_id(id)?;
+    let items = c.items.lock().unwrap();
+    let p = items
+        .pending
+        .iter()
+        .find(|p| p.id == n)
+        .ok_or("not in the list")?;
+    let meta = p.meta.as_ref().ok_or("the file list is not ready yet")?;
+    let files: Vec<Value> = meta
+        .files
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| !f.padding)
+        .map(|(i, f)| json!({ "index": i, "path": f.path.to_string_lossy(), "size": f.size }))
+        .collect();
+    Ok(json!({ "name": meta.name, "total": meta.total(), "files": files }))
+}
+
+/// Starts a looked-up torrent with the chosen files (`None`: all of them).
+fn torrent_start(c: &Core, id: &str, files: Option<Vec<usize>>) -> Result<Value, String> {
+    let n = pending_id(id)?;
+    let meta = {
+        let items = c.items.lock().unwrap();
+        let p = items
+            .pending
+            .iter()
+            .find(|p| p.id == n)
+            .ok_or("not in the list")?;
+        p.meta.clone().ok_or("the file list is not ready yet")?
+    };
+    let all = meta.files.iter().filter(|f| !f.padding).count();
+    let chosen = match files {
+        Some(v) if v.is_empty() => return Err("choose at least one file".to_owned()),
+        Some(v) if v.len() < all => Some(v),
+        _ => None,
+    };
+    let dir = c.dir.lock().unwrap().clone();
+    let folder = meta.folder_in(&dir);
     let hash = c
-        .torrents
-        .add(&meta.torrent, &folder, None, meta.peers.clone(), false)
-        .await
+        .rt
+        .block_on(
+            c.torrents
+                .add(&meta.torrent, &folder, chosen, meta.peers.clone(), false),
+        )
         .map_err(|e| e.to_string())?;
-    Ok((hash, meta.name))
+    let mut items = c.items.lock().unwrap();
+    items.names.insert(hash.clone(), meta.name);
+    items.pending.retain(|p| p.id != n);
+    save(c, &mut items);
+    Ok(json!({ "id": format!("bt:{hash}") }))
 }
 
 fn list(c: &Core) -> Value {
@@ -357,9 +415,15 @@ fn list(c: &Core) -> Value {
             "id": format!("pend:{}", p.id),
             "kind": "torrent",
             "name": p.label,
-            "status": if p.error.is_some() { "error" } else { "resolving" },
+            "status": if p.error.is_some() {
+                "error"
+            } else if p.meta.is_some() {
+                "choose"
+            } else {
+                "resolving"
+            },
             "done": 0,
-            "total": null,
+            "total": p.meta.as_ref().map(|m| m.total()),
             "speed": 0,
             "error": p.error,
         }));

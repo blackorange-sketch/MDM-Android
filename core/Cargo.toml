@@ -30,6 +30,3 @@ rustls-platform-verifier = "0.7.1"
 # The jni the verifier is written against (0.22); only used to hand it the app context.
 jni22 = { package = "jni", version = "0.22" }
 
-# QuickJS (proxy auto-config scripts in the engine) ships no ready bindings for Android: they are
-# made from its C headers while building (needs libclang; cargo-ndk points it at the NDK).
-rquickjs = { version = "0.14.0", default-features = false, features = ["std", "bindgen"] }
