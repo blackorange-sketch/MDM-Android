@@ -33,3 +33,10 @@ First skeleton, not yet run on a device.
 - Left out of the port: the browser-like connection (BoringSSL), yt-dlp / ffmpeg video downloads,
   the browser extension, CLI and MCP server.
 - TLS uses Android's certificate store through `rustls-platform-verifier`.
+
+## Signing
+
+Every build is signed with the same key, `android/app/mdm-sideload.jks`, so a new APK installs over the old one.
+The key is in this public repository on purpose: it only keeps updates working, it is **not** a secret and
+proves nothing about who built the APK. For a private key set `MDM_KEYSTORE`, `MDM_KEYSTORE_PASSWORD`,
+`MDM_KEY_ALIAS` and `MDM_KEY_PASSWORD` in the CI environment. `versionCode` is the CI run number.
