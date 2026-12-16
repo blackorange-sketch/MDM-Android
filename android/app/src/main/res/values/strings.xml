@@ -33,4 +33,17 @@
     <string name="notif_active">%1$d active · %2$s/s</string>
     <string name="notif_starting">Starting…</string>
     <string name="notif_channel">Downloads</string>
+    <string name="summary_speed">↓ %1$s/s</string>
+    <string name="summary_active">%1$d active</string>
+    <string name="info_size">Size</string>
+    <string name="info_downloaded">Downloaded</string>
+    <string name="info_uploaded">Uploaded</string>
+    <string name="info_ratio">Ratio</string>
+    <string name="info_peers">Peers (seen)</string>
+    <string name="info_eta">Time left</string>
+    <string name="info_connections">Connections</string>
+    <string name="info_link">Link</string>
+    <string name="info_saved">Saved to</string>
+    <string name="files_title">Files (%1$d)</string>
+    <string name="more_files">…and %1$d more</string>
 </resources>

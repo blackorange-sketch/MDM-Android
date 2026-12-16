@@ -75,6 +75,35 @@ object Native {
     fun torrentStart(id: String, files: List<Int>) =
         request("torrent_start", JSONObject().put("id", id).put("files", JSONArray(files)))
 
+    /** What the expanded card shows; null when the core has nothing for it. */
+    fun details(id: String): Details? {
+        val o = JSONObject(request("details", JSONObject().put("id", id)))
+        if (o.has("error")) return null
+        val arr = o.getJSONArray("files")
+        return Details(
+            kind = o.getString("kind"),
+            files = List(arr.length()) { i ->
+                val f = arr.getJSONObject(i)
+                FileProgress(
+                    f.getInt("index"), f.getString("path"), f.getLong("size"),
+                    f.getLong("done"), f.getBoolean("wanted"),
+                )
+            },
+            uploaded = o.optLong("uploaded"),
+            upSpeed = o.optLong("up_speed"),
+            peers = o.optInt("peers"),
+            peersSeen = o.optInt("peers_seen"),
+            trackers = o.optInt("trackers"),
+            url = o.optString("url").ifEmpty { null },
+            path = if (o.isNull("path")) null else o.optString("path").ifEmpty { null },
+            connections = o.optInt("connections"),
+        )
+    }
+
+    /** The files a torrent downloads, from now on ([FileProgress.index]). */
+    fun torrentChoose(id: String, files: List<Int>) =
+        request("torrent_choose", JSONObject().put("id", id).put("files", JSONArray(files)))
+
     fun pause(id: String) = request("pause", JSONObject().put("id", id))
 
     fun resume(id: String) = request("resume", JSONObject().put("id", id))
@@ -110,6 +139,27 @@ object Native {
 data class TorrentFile(val index: Int, val path: String, val size: Long)
 
 data class TorrentInfo(val name: String, val total: Long, val files: List<TorrentFile>)
+
+data class FileProgress(
+    val index: Int,
+    val path: String,
+    val size: Long,
+    val done: Long,
+    val wanted: Boolean,
+)
+
+data class Details(
+    val kind: String,
+    val files: List<FileProgress>,
+    val uploaded: Long,
+    val upSpeed: Long,
+    val peers: Int,
+    val peersSeen: Int,
+    val trackers: Int,
+    val url: String?,
+    val path: String?,
+    val connections: Int,
+)
 
 data class Item(
     val id: String,

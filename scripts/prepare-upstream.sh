@@ -2,7 +2,7 @@
 # Fetches Mister Download Manager at the pinned revision into third_party/mdm and applies any
 # patches in patches/. Run it before any cargo or gradle command.
 set -eu
-REV=92010fae31c0bfb23159387deb708c90a7f05b11
+REV=f8f341e45b93af20a95890f63752522cb464bbc3
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIR="$ROOT/third_party/mdm"
 

@@ -33,4 +33,17 @@
     <string name="notif_active">%1$d активних · %2$s/с</string>
     <string name="notif_starting">Запуск…</string>
     <string name="notif_channel">Завантаження</string>
+    <string name="summary_speed">↓ %1$s/с</string>
+    <string name="summary_active">%1$d активних</string>
+    <string name="info_size">Розмір</string>
+    <string name="info_downloaded">Завантажено</string>
+    <string name="info_uploaded">Віддано</string>
+    <string name="info_ratio">Рейтинг</string>
+    <string name="info_peers">Піри (бачили)</string>
+    <string name="info_eta">Залишилось</string>
+    <string name="info_connections">З’єднання</string>
+    <string name="info_link">Посилання</string>
+    <string name="info_saved">Збережено в</string>
+    <string name="files_title">Файли (%1$d)</string>
+    <string name="more_files">…та ще %1$d</string>
 </resources>

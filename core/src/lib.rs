@@ -56,6 +56,8 @@ struct HttpItem {
     size: Option<u64>,
     downloaded: u64,
     speed: u64,
+    /// Connections the engine has open for it.
+    conns: usize,
 }
 
 /// A magnet or .torrent being looked up; once `meta` is there, the person chooses its files.
@@ -191,6 +193,7 @@ fn init(data: PathBuf, dir: PathBuf) -> Result<(), String> {
                 size: s.size,
                 downloaded: if s.done { s.size.unwrap_or(0) } else { 0 },
                 speed: 0,
+                conns: 0,
             });
         }
     }
@@ -225,6 +228,22 @@ fn dispatch(method: &str, args: &str) -> Result<Value, String> {
         // A link: http(s)/ftp go to the engine, a magnet to the torrent session.
         "add" => add(c, text("link")?.trim()),
         "torrent_files" => torrent_files(c, &text("id")?),
+        "details" => details(c, &text("id")?),
+        "torrent_choose" => {
+            let hash = text("id")?;
+            let hash = hash.strip_prefix("bt:").ok_or("not a torrent")?.to_owned();
+            let files: std::collections::HashSet<usize> = a
+                .get("files")
+                .and_then(Value::as_array)
+                .map(|v| v.iter().filter_map(|n| n.as_u64().map(|n| n as usize)).collect())
+                .unwrap_or_default();
+            if files.is_empty() {
+                return Err("choose at least one file".to_owned());
+            }
+            c.rt.block_on(c.torrents.choose(&hash, &files))
+                .map_err(|e| e.to_string())?;
+            Ok(json!({ "ok": true }))
+        }
         "torrent_start" => {
             let files = a.get("files").and_then(Value::as_array).map(|v| {
                 v.iter()
@@ -280,6 +299,7 @@ fn add(c: &'static Core, link: &str) -> Result<Value, String> {
         size: None,
         downloaded: 0,
         speed: 0,
+        conns: 0,
     };
     start_http(c, &mut it);
     items.http.push(it);
@@ -326,6 +346,55 @@ fn add_torrent(c: &'static Core, src: Source, label: String) -> Value {
         }
     });
     json!({ "id": format!("pend:{id}") })
+}
+
+/// What the expanded card shows: for a torrent its files with progress and its swarm, for an
+/// engine download its address, place and connections.
+fn details(c: &Core, id: &str) -> Result<Value, String> {
+    if let Some(hash) = id.strip_prefix("bt:") {
+        let s = c.torrents.stats(hash).map_err(|e| e.to_string())?;
+        let (entries, chosen, _) = c
+            .torrents
+            .files(hash)
+            .unwrap_or_else(|| (Vec::new(), None, 0));
+        let files: Vec<Value> = entries
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| !f.padding)
+            .map(|(i, f)| {
+                json!({
+                    "index": i,
+                    "path": f.path.to_string_lossy(),
+                    "size": f.size,
+                    "done": s.file_done.get(i).copied().unwrap_or(0),
+                    "wanted": chosen.as_ref().is_none_or(|v| v.contains(&i)),
+                })
+            })
+            .collect();
+        return Ok(json!({
+            "kind": "torrent",
+            "hash": hash,
+            "files": files,
+            "uploaded": s.uploaded,
+            "up_speed": s.up_speed as u64,
+            "peers": s.peers_live,
+            "peers_seen": s.peers_seen,
+            "trackers": c.torrents.trackers(hash).len(),
+        }));
+    }
+    if let Some(n) = http_id(id) {
+        let mut items = c.items.lock().unwrap();
+        let it = items.http.iter_mut().find(|i| i.id == n).ok_or("not in the list")?;
+        refresh(it);
+        return Ok(json!({
+            "kind": "http",
+            "url": it.url,
+            "path": it.file.as_ref().map(|f| f.to_string_lossy().into_owned()),
+            "connections": it.conns,
+            "files": [],
+        }));
+    }
+    Err("nothing to show".to_owned())
 }
 
 fn pending_id(id: &str) -> Result<u64, String> {
@@ -571,6 +640,7 @@ fn refresh(it: &mut HttpItem) {
     }
     it.downloaded = s.downloaded;
     it.speed = s.connections.iter().map(|c| c.speed).sum();
+    it.conns = s.connections.len();
     it.status = match s.state {
         State::Probing => "connecting",
         State::Downloading | State::Verifying | State::Merging | State::Completing => {

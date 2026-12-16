@@ -131,6 +131,8 @@ private fun MainScreen(incoming: String?, onIncomingHandled: () -> Unit) {
     var showAdd by remember { mutableStateOf(false) }
     /** The torrent whose files are being chosen. */
     var chooseId by remember { mutableStateOf<String?>(null) }
+    /** The cards that are open (id): tapping a download opens its details. */
+    val expanded = remember { mutableStateListOf<String>() }
     /** Torrents whose file list the person closed without deciding: not opened again by itself. */
     val dismissed = remember { mutableStateListOf<String>() }
 
@@ -232,19 +234,28 @@ private fun MainScreen(incoming: String?, onIncomingHandled: () -> Unit) {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                item(key = "summary") { Summary(items) }
                 items(items, key = { it.id }) { item ->
                     ItemCard(
                         item,
+                        expanded = item.id in expanded,
+                        onToggle = {
+                            if (item.id in expanded) expanded.remove(item.id) else expanded.add(item.id)
+                        },
                         onPause = { scope.launch(Dispatchers.IO) { report(Native.pause(item.id)) } },
                         onResume = {
                             scope.launch(Dispatchers.IO) { report(Native.resume(item.id)) }
                             DownloadService.start(context)
                         },
-                        onRemove = { scope.launch(Dispatchers.IO) { Native.remove(item.id, false) } },
+                        onRemove = {
+                            expanded.remove(item.id)
+                            scope.launch(Dispatchers.IO) { Native.remove(item.id, false) }
+                        },
                         onChoose = {
                             dismissed.remove(item.id)
                             chooseId = item.id
                         },
+                        onError = ::report,
                     )
                 }
             }
@@ -336,94 +347,6 @@ private fun EmptyState(modifier: Modifier) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun statusLabel(status: String): String = stringResource(
-    when (status) {
-        "connecting" -> R.string.status_connecting
-        "downloading" -> R.string.status_downloading
-        "paused" -> R.string.status_paused
-        "done" -> R.string.status_done
-        "error" -> R.string.status_error
-        "checking" -> R.string.status_checking
-        "resolving" -> R.string.status_resolving
-        "choose" -> R.string.status_choose
-        else -> R.string.status_connecting
-    },
-)
-
-@Composable
-private fun ItemCard(
-    item: Item,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
-    onRemove: () -> Unit,
-    onChoose: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val (icon, tint) = when {
-        item.status == "error" -> R.drawable.ic_error to scheme.error
-        item.status == "done" -> R.drawable.ic_check_circle to scheme.primary
-        item.kind == "torrent" -> R.drawable.ic_torrent to scheme.tertiary
-        else -> R.drawable.ic_download to scheme.primary
-    }
-    ElevatedCard(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(tint.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(icon), contentDescription = null, tint = tint)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    item.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (item.total > 0 && item.status != "choose") {
-                    LinearProgressIndicator(
-                        progress = { (item.done.toFloat() / item.total).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)),
-                    )
-                } else if (item.active) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)))
-                }
-                val size = when {
-                    item.total > 0 && item.status == "choose" -> formatSize(item.total)
-                    item.total > 0 -> "${formatSize(item.done)} / ${formatSize(item.total)}"
-                    item.done > 0 -> formatSize(item.done)
-                    else -> ""
-                }
-                val speed = if (item.speed > 0) "${formatSize(item.speed)}/s" else ""
-                val line = listOf(statusLabel(item.status), size, speed)
-                    .filter { it.isNotEmpty() }
-                    .joinToString(" · ")
-                Text(line, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                item.error?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.error)
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    if (item.status == "choose") {
-                        FilledTonalButton(onClick = onChoose) { Text(stringResource(R.string.status_choose)) }
-                    } else if (item.active && !item.id.startsWith("pend:")) {
-                        IconButton(onClick = onPause) {
-                            Icon(painterResource(R.drawable.ic_pause), stringResource(R.string.pause))
-                        }
-                    } else if ((item.status == "paused" || item.status == "error") && !item.id.startsWith("pend:")) {
-                        IconButton(onClick = onResume) {
-                            Icon(painterResource(R.drawable.ic_play), stringResource(R.string.resume))
-                        }
-                    }
-                    IconButton(onClick = onRemove) {
-                        Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.remove))
-                    }
-                }
-            }
-        }
     }
 }
 
