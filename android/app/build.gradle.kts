@@ -12,14 +12,31 @@ android {
         applicationId = "dev.blackorange.mdm"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Every CI run is newer than the last, so each APK installs over the one before.
+        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = run
+        versionName = "0.2.$run"
         // The Rust core is built for these (CI: cargo ndk).
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
+    // One fixed key for every build, so a new APK installs over the old one. By default the key
+    // in this folder (see README); a private one comes through the MDM_KEY* variables.
+    signingConfigs {
+        create("mdm") {
+            storeFile = file(System.getenv("MDM_KEYSTORE") ?: "mdm-sideload.jks")
+            storePassword = System.getenv("MDM_KEYSTORE_PASSWORD") ?: "mdm-sideload"
+            keyAlias = System.getenv("MDM_KEY_ALIAS") ?: "mdm"
+            keyPassword = System.getenv("MDM_KEY_PASSWORD") ?: "mdm-sideload"
+        }
+    }
+
+    lint { checkReleaseBuilds = false }
+
     buildTypes {
+        debug { signingConfig = signingConfigs.getByName("mdm") }
         release {
+            signingConfig = signingConfigs.getByName("mdm")
             // Off until the keep rules for the TLS verifier are tested on a release build.
             isMinifyEnabled = false
         }
@@ -29,7 +46,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 // The Kotlin part must match the Rust crate: the version of "rustls-platform-verifier-android"

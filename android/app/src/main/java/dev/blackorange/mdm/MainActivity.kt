@@ -8,11 +8,13 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
@@ -85,11 +89,23 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         incoming = linkFrom(intent)
         setContent {
-            MdmTheme {
-                MainScreen(
-                    incoming = incoming,
-                    onIncomingHandled = { incoming = null },
-                )
+            val dark = when (Prefs.theme.intValue) {
+                1 -> false
+                2 -> true
+                else -> isSystemInDarkTheme()
+            }
+            MdmTheme(dark) {
+                var settings by remember { mutableStateOf(false) }
+                if (settings) {
+                    BackHandler { settings = false }
+                    SettingsScreen(onBack = { settings = false })
+                } else {
+                    MainScreen(
+                        incoming = incoming,
+                        onIncomingHandled = { incoming = null },
+                        onSettings = { settings = true },
+                    )
+                }
             }
         }
     }
@@ -123,12 +139,13 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainScreen(incoming: String?, onIncomingHandled: () -> Unit) {
+private fun MainScreen(incoming: String?, onIncomingHandled: () -> Unit, onSettings: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var items by remember { mutableStateOf<List<Item>>(emptyList()) }
     var showAdd by remember { mutableStateOf(false) }
+    var showSort by remember { mutableStateOf(false) }
     /** The torrent whose files are being chosen. */
     var chooseId by remember { mutableStateOf<String?>(null) }
     /** The cards that are open (id): tapping a download opens its details. */
@@ -152,10 +169,12 @@ private fun MainScreen(incoming: String?, onIncomingHandled: () -> Unit) {
     ) { hasStorage = storageAccess(context) }
     LaunchedEffect(hasStorage) {
         if (hasStorage) {
-            val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            withContext(Dispatchers.IO) { Native.setDownloadDir(dir.absolutePath) }
+            val dir = Prefs.downloadDir
+                ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath
+            withContext(Dispatchers.IO) { Native.setDownloadDir(dir) }
         }
     }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Prefs.applyLimits() } }
 
     val notifications = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -196,7 +215,9 @@ private fun MainScreen(incoming: String?, onIncomingHandled: () -> Unit) {
     }
     LaunchedEffect(Unit) {
         while (true) {
-            withContext(Dispatchers.IO) { Native.list() }?.let { items = it }
+            withContext(Dispatchers.IO) {
+                Native.list()?.also { list -> list.forEach { it.added = Prefs.seen(it.id) } }
+            }?.let { items = it }
             delay(1000)
         }
     }
@@ -214,6 +235,17 @@ private fun MainScreen(incoming: String?, onIncomingHandled: () -> Unit) {
         topBar = {
             LargeTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    Box {
+                        IconButton(onClick = { showSort = true }) {
+                            Icon(painterResource(R.drawable.ic_sort), stringResource(R.string.sort))
+                        }
+                        SortMenu(showSort) { showSort = false }
+                    }
+                    IconButton(onClick = onSettings) {
+                        Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
+                    }
+                },
                 scrollBehavior = scroll,
             )
         },
@@ -235,7 +267,7 @@ private fun MainScreen(incoming: String?, onIncomingHandled: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "summary") { Summary(items) }
-                items(items, key = { it.id }) { item ->
+                items(sorted(items), key = { it.id }) { item ->
                     ItemCard(
                         item,
                         expanded = item.id in expanded,
@@ -499,4 +531,53 @@ fun formatSize(bytes: Long): String {
     var i = -1
     while (value >= 1024 && i < units.lastIndex) { value /= 1024; i++ }
     return String.format(Locale.US, "%.1f %s", value, units[i])
+}
+
+/** The list in the person's order; running ones first when grouped. */
+private fun sorted(list: List<Item>): List<Item> {
+    val by: Comparator<Item> = when (Prefs.sortKey) {
+        "name" -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+        "size" -> compareBy { it.total }
+        "progress" -> compareBy { if (it.total > 0) it.done.toDouble() / it.total else 0.0 }
+        "speed" -> compareBy { it.speed }
+        else -> compareBy { it.added }
+    }
+    val ordered = if (Prefs.sortDesc) by.reversed() else by
+    val group: Comparator<Item> = if (Prefs.grouped) {
+        compareBy { if (it.finished) 1 else 0 }
+    } else {
+        compareBy { 0 }
+    }
+    return list.sortedWith(group.then(ordered))
+}
+
+@Composable
+private fun SortMenu(show: Boolean, onDismiss: () -> Unit) {
+    DropdownMenu(show, onDismiss) {
+        val keys = listOf(
+            "added" to R.string.sort_added,
+            "name" to R.string.sort_name,
+            "size" to R.string.sort_size,
+            "progress" to R.string.sort_progress,
+            "speed" to R.string.sort_speed,
+        )
+        keys.forEach { (key, label) ->
+            val on = Prefs.sortKey == key
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(label) + if (on) (if (Prefs.sortDesc) "  ↓" else "  ↑") else "",
+                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                },
+                onClick = { Prefs.sortBy(key); onDismiss() },
+            )
+        }
+        DropdownMenuItem(
+            text = {
+                Text(stringResource(R.string.sort_group) + if (Prefs.grouped) "  ✓" else "")
+            },
+            onClick = { Prefs.setGrouped(!Prefs.grouped); onDismiss() },
+        )
+    }
 }

@@ -34,8 +34,13 @@ class DownloadService : Service() {
             thread(name = "mdm-service") {
                 while (running) {
                     val items = Native.list().orEmpty()
+                    Guard.tick(this, items)
                     val active = items.filter { it.active }
-                    if (active.isEmpty()) break
+                    if (active.isEmpty() && !Guard.holding()) break
+                    if (active.isEmpty()) {
+                        Thread.sleep(2000)
+                        continue
+                    }
                     val speed = active.sumOf { it.speed }
                     manager.notify(
                         ID,

@@ -32,6 +32,16 @@ struct Core {
     /// The app's private folder: our list, librqbit's resume data.
     data: PathBuf,
     items: Mutex<Items>,
+    tuning: Mutex<Tuning>,
+}
+
+/// What the person's settings ask of new and resumed engine downloads.
+#[derive(Default, Clone, Copy)]
+struct Tuning {
+    /// Bytes/s for each download (the engine limits per file); None: unlimited.
+    down_limit: Option<u64>,
+    /// Connections per download; 0: the engine's own default.
+    connections: u32,
 }
 
 #[derive(Default)]
@@ -203,6 +213,7 @@ fn init(data: PathBuf, dir: PathBuf) -> Result<(), String> {
         dir: Mutex::new(dir),
         data,
         items: Mutex::new(items),
+        tuning: Mutex::new(Tuning::default()),
     };
     CORE.set(core).map_err(|_| "already initialized".to_owned())
 }
@@ -267,10 +278,18 @@ fn dispatch(method: &str, args: &str) -> Result<Value, String> {
             Ok(json!({ "ok": true }))
         }
         "set_limits" => {
-            // Bytes per second for torrents; 0 or missing: unlimited.
+            // Bytes per second; 0 or missing: unlimited. Torrents take the limits at once; an
+            // engine download takes the download limit (per file) and the number of connections
+            // when it starts or resumes.
             let n = |k: &str| a.get(k).and_then(Value::as_u64).filter(|v| *v > 0);
             c.torrents.set_download_limit(n("down"));
             c.torrents.set_upload_limit(n("up"));
+            let mut t = c.tuning.lock().unwrap();
+            t.down_limit = n("down");
+            t.connections = a
+                .get("connections")
+                .and_then(Value::as_u64)
+                .map_or(0, |v| v.clamp(0, 32) as u32);
             Ok(json!({ "ok": true }))
         }
         other => Err(format!("unknown method \"{other}\"")),
@@ -604,7 +623,12 @@ fn http_id(id: &str) -> Option<u64> {
 /// Starts (or continues from its state file) the engine download of `it`.
 fn start_http(c: &Core, it: &mut HttpItem) {
     let _in_runtime = c.rt.enter();
-    let opts = Options::default();
+    let mut opts = Options::default();
+    let tuning = *c.tuning.lock().unwrap();
+    opts.speed_limit = tuning.down_limit;
+    if tuning.connections > 0 {
+        opts.max_connections = tuning.connections;
+    }
     let resumed = it
         .file
         .as_ref()

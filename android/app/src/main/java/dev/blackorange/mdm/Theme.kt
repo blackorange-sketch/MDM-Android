@@ -1,7 +1,6 @@
 package dev.blackorange.mdm
 
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -29,8 +28,7 @@ private val Dark = darkColorScheme(
 
 /** The device's light or dark theme, and on Android 12+ the wallpaper's colours. */
 @Composable
-fun MdmTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun MdmTheme(dark: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val colors = when {
         Build.VERSION.SDK_INT >= 31 ->

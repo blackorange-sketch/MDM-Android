@@ -104,6 +104,12 @@ object Native {
     fun torrentChoose(id: String, files: List<Int>) =
         request("torrent_choose", JSONObject().put("id", id).put("files", JSONArray(files)))
 
+    /** Speed limits in bytes/s (0: none) and connections per download (0: the engine's own). */
+    fun setLimits(down: Long, up: Long, connections: Int) = request(
+        "set_limits",
+        JSONObject().put("down", down).put("up", up).put("connections", connections),
+    )
+
     fun pause(id: String) = request("pause", JSONObject().put("id", id))
 
     fun resume(id: String) = request("resume", JSONObject().put("id", id))
@@ -171,6 +177,12 @@ data class Item(
     val speed: Long,
     val error: String?,
 ) {
+    /** When the app first saw it (for sorting); set by the list screen. */
+    var added: Long = 0
+
+    /** Done, or a torrent that has everything (and so may be paused to stop seeding). */
+    val finished get() = status == "done" || (kind == "torrent" && total > 0 && done >= total)
+
     val active get() = status == "downloading" || status == "connecting" ||
         status == "resolving" || status == "checking"
 }

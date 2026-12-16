@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -122,7 +123,18 @@ internal fun ItemCard(
         null
     }
 
-    ElevatedCard(Modifier.fillMaxWidth().animateContentSize()) {
+    // Running downloads are tinted with the accent colour, finished ones are calm, failed ones red.
+    val container = when {
+        item.status == "error" -> scheme.errorContainer.copy(alpha = 0.55f)
+        item.finished -> scheme.surfaceContainerLow
+        item.status == "paused" -> scheme.surfaceContainerHigh
+        item.kind == "torrent" -> scheme.tertiaryContainer.copy(alpha = 0.55f)
+        else -> scheme.primaryContainer.copy(alpha = 0.55f)
+    }
+    ElevatedCard(
+        Modifier.fillMaxWidth().animateContentSize(),
+        colors = CardDefaults.elevatedCardColors(containerColor = container),
+    ) {
         Column {
             Row(
                 Modifier.clickable(onClick = onToggle).padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
