@@ -61,7 +61,7 @@ fun SettingsScreen(onBack: () -> Unit) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         val path = uri?.let(::pathOf) ?: return@rememberLauncherForActivityResult
-        Prefs.setDownloadDir(path)
+        Prefs.putDownloadDir(path)
         scope.launch(Dispatchers.IO) { Native.setDownloadDir(path) }
     }
     fun relimit() = scope.launch(Dispatchers.IO) { Prefs.applyLimits() }
@@ -92,7 +92,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.set_folder_reset),
                     value = null,
                     onClick = {
-                        Prefs.setDownloadDir(null)
+                        Prefs.putDownloadDir(null)
                         val def = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                         scope.launch(Dispatchers.IO) { Native.setDownloadDir(def.absolutePath) }
                     },
@@ -120,8 +120,8 @@ fun SettingsScreen(onBack: () -> Unit) {
             )
 
             Section(R.string.set_behaviour)
-            Toggle(R.string.set_wifi, R.string.set_wifi_hint, Prefs.wifiOnly) { Prefs.setWifiOnly(it) }
-            Toggle(R.string.set_noseed, R.string.set_noseed_hint, Prefs.noSeed) { Prefs.setNoSeed(it) }
+            Toggle(R.string.set_wifi, R.string.set_wifi_hint, Prefs.wifiOnly) { Prefs.putWifiOnly(it) }
+            Toggle(R.string.set_noseed, R.string.set_noseed_hint, Prefs.noSeed) { Prefs.putNoSeed(it) }
 
             Section(R.string.set_look)
             Row(
@@ -132,7 +132,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     .forEach { (v, label) ->
                         FilterChip(
                             selected = Prefs.theme.intValue == v,
-                            onClick = { Prefs.setTheme(v) },
+                            onClick = { Prefs.putTheme(v) },
                             label = { Text(stringResource(label)) },
                         )
                     }
@@ -181,9 +181,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                 TextButton(onClick = {
                     val n = text.toIntOrNull() ?: 0
                     when (which) {
-                        "down" -> Prefs.setDownKb(n)
-                        "up" -> Prefs.setUpKb(n)
-                        else -> Prefs.setConnections(n.coerceAtMost(32))
+                        "down" -> Prefs.putDownKb(n)
+                        "up" -> Prefs.putUpKb(n)
+                        else -> Prefs.putConnections(n.coerceAtMost(32))
                     }
                     relimit()
                     limitDialog = null

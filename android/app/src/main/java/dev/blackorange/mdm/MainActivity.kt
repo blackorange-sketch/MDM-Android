@@ -577,7 +577,7 @@ private fun SortMenu(show: Boolean, onDismiss: () -> Unit) {
             text = {
                 Text(stringResource(R.string.sort_group) + if (Prefs.grouped) "  ✓" else "")
             },
-            onClick = { Prefs.setGrouped(!Prefs.grouped); onDismiss() },
+            onClick = { Prefs.putGrouped(!Prefs.grouped); onDismiss() },
         )
     }
 }

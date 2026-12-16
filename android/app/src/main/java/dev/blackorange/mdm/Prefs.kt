@@ -56,14 +56,14 @@ object Prefs {
         grouped = sp.getBoolean("grouped", true)
     }
 
-    fun setTheme(v: Int) { theme.intValue = v; sp.edit().putInt("theme", v).apply() }
-    fun setDownloadDir(v: String?) { downloadDir = v; sp.edit().putString("dir", v).apply() }
-    fun setDownKb(v: Int) { downKb = v; sp.edit().putInt("down_kb", v).apply() }
-    fun setUpKb(v: Int) { upKb = v; sp.edit().putInt("up_kb", v).apply() }
-    fun setConnections(v: Int) { connections = v; sp.edit().putInt("connections", v).apply() }
-    fun setWifiOnly(v: Boolean) { wifiOnly = v; sp.edit().putBoolean("wifi_only", v).apply() }
-    fun setNoSeed(v: Boolean) { noSeed = v; sp.edit().putBoolean("no_seed", v).apply() }
-    fun setGrouped(v: Boolean) { grouped = v; sp.edit().putBoolean("grouped", v).apply() }
+    fun putTheme(v: Int) { theme.intValue = v; sp.edit().putInt("theme", v).apply() }
+    fun putDownloadDir(v: String?) { downloadDir = v; sp.edit().putString("dir", v).apply() }
+    fun putDownKb(v: Int) { downKb = v; sp.edit().putInt("down_kb", v).apply() }
+    fun putUpKb(v: Int) { upKb = v; sp.edit().putInt("up_kb", v).apply() }
+    fun putConnections(v: Int) { connections = v; sp.edit().putInt("connections", v).apply() }
+    fun putWifiOnly(v: Boolean) { wifiOnly = v; sp.edit().putBoolean("wifi_only", v).apply() }
+    fun putNoSeed(v: Boolean) { noSeed = v; sp.edit().putBoolean("no_seed", v).apply() }
+    fun putGrouped(v: Boolean) { grouped = v; sp.edit().putBoolean("grouped", v).apply() }
 
     /** Picks a sort; the same one again turns it around. */
     fun sortBy(key: String) {
