@@ -399,6 +399,7 @@ fn details(c: &Core, id: &str) -> Result<Value, String> {
             "peers": s.peers_live,
             "peers_seen": s.peers_seen,
             "trackers": c.torrents.trackers(hash).len(),
+            "dir": c.dir.lock().unwrap().to_string_lossy(),
         }));
     }
     if let Some(n) = http_id(id) {

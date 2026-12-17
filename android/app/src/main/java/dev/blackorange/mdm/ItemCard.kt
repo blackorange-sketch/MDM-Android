@@ -101,6 +101,8 @@ internal fun ItemCard(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRemove: () -> Unit,
+    onOpen: () -> Unit,
+    onShare: () -> Unit,
     onChoose: () -> Unit,
     onError: (String) -> Unit,
 ) {
@@ -189,6 +191,9 @@ internal fun ItemCard(
                         )
                     }
                     when {
+                        item.finished && !pending -> IconButton(onClick = onOpen) {
+                            Icon(painterResource(R.drawable.ic_open), stringResource(R.string.open))
+                        }
                         item.status == "choose" -> FilledTonalButton(onClick = onChoose) {
                             Text(stringResource(R.string.status_choose))
                         }
@@ -203,14 +208,20 @@ internal fun ItemCard(
                 }
             }
             AnimatedVisibility(visible = expanded) {
-                DetailsPanel(item, onRemove, onError)
+                DetailsPanel(item, onRemove, onOpen, onShare, onError)
             }
         }
     }
 }
 
 @Composable
-private fun DetailsPanel(item: Item, onRemove: () -> Unit, onError: (String) -> Unit) {
+private fun DetailsPanel(
+    item: Item,
+    onRemove: () -> Unit,
+    onOpen: () -> Unit,
+    onShare: () -> Unit,
+    onError: (String) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var details by remember(item.id) { mutableStateOf<Details?>(null) }
     var reload by remember(item.id) { mutableStateOf(0) }
@@ -296,6 +307,10 @@ private fun DetailsPanel(item: Item, onRemove: () -> Unit, onError: (String) -> 
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+            if (item.finished && !item.id.startsWith("pend:")) {
+                TextButton(onClick = onOpen) { Text(stringResource(R.string.open)) }
+                TextButton(onClick = onShare) { Text(stringResource(R.string.share)) }
+            }
             TextButton(onClick = onRemove) {
                 Icon(painterResource(R.drawable.ic_delete), contentDescription = null, Modifier.size(18.dp))
                 Text(stringResource(R.string.remove), Modifier.padding(start = 6.dp))

@@ -97,6 +97,7 @@ object Native {
             url = o.optString("url").ifEmpty { null },
             path = if (o.isNull("path")) null else o.optString("path").ifEmpty { null },
             connections = o.optInt("connections"),
+            dir = o.optString("dir").ifEmpty { null },
         )
     }
 
@@ -165,6 +166,8 @@ data class Details(
     val url: String?,
     val path: String?,
     val connections: Int,
+    /** Torrents: the folder the download was put in (best effort). */
+    val dir: String? = null,
 )
 
 data class Item(

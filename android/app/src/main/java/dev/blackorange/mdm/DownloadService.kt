@@ -35,6 +35,7 @@ class DownloadService : Service() {
                 while (running) {
                     val items = Native.list().orEmpty()
                     Guard.tick(this, items)
+                    notifyDone(manager, items)
                     val active = items.filter { it.active }
                     if (active.isEmpty() && !Guard.holding()) break
                     if (active.isEmpty()) {
@@ -60,6 +61,36 @@ class DownloadService : Service() {
         super.onDestroy()
     }
 
+    /** One notification for every download that has just finished. */
+    private fun notifyDone(manager: NotificationManager, items: List<Item>) {
+        manager.createNotificationChannel(
+            NotificationChannel(DONE, getString(R.string.notif_done_channel), NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        val finished = items.filter { it.finished }
+        if (!primed) {
+            primed = true
+            announced.addAll(finished.map { it.id })
+            return
+        }
+        for (item in finished) {
+            if (!announced.add(item.id)) continue
+            val open = PendingIntent.getActivity(
+                this, item.id.hashCode(), Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+            manager.notify(
+                1000 + (item.id.hashCode() and 0xffff),
+                NotificationCompat.Builder(this, DONE)
+                    .setSmallIcon(R.drawable.ic_check_circle)
+                    .setContentTitle(item.name)
+                    .setContentText(getString(R.string.notif_done, formatSize(item.total)))
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build(),
+            )
+        }
+    }
+
     private fun notification(text: String): Notification {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
@@ -78,6 +109,9 @@ class DownloadService : Service() {
     companion object {
         private const val CHANNEL = "downloads"
         private const val ID = 1
+        private const val DONE = "done"
+        private val announced = HashSet<String>()
+        private var primed = false
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, DownloadService::class.java))

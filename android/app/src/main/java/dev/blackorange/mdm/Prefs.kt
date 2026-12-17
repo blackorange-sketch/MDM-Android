@@ -35,6 +35,10 @@ object Prefs {
     var noSeed by mutableStateOf(false)
         private set
 
+    /** Offer a link found on the clipboard when the app opens. */
+    var clip by mutableStateOf(true)
+        private set
+
     var sortKey by mutableStateOf("added")
         private set
     var sortDesc by mutableStateOf(true)
@@ -51,6 +55,7 @@ object Prefs {
         connections = sp.getInt("connections", 0)
         wifiOnly = sp.getBoolean("wifi_only", false)
         noSeed = sp.getBoolean("no_seed", false)
+        clip = sp.getBoolean("clip", true)
         sortKey = sp.getString("sort", "added") ?: "added"
         sortDesc = sp.getBoolean("sort_desc", true)
         grouped = sp.getBoolean("grouped", true)
@@ -63,6 +68,7 @@ object Prefs {
     fun putConnections(v: Int) { connections = v; sp.edit().putInt("connections", v).apply() }
     fun putWifiOnly(v: Boolean) { wifiOnly = v; sp.edit().putBoolean("wifi_only", v).apply() }
     fun putNoSeed(v: Boolean) { noSeed = v; sp.edit().putBoolean("no_seed", v).apply() }
+    fun putClip(v: Boolean) { clip = v; sp.edit().putBoolean("clip", v).apply() }
     fun putGrouped(v: Boolean) { grouped = v; sp.edit().putBoolean("grouped", v).apply() }
 
     /** Picks a sort; the same one again turns it around. */

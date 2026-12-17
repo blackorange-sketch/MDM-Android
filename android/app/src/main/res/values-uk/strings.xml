@@ -79,4 +79,25 @@
     <string name="theme_light">Світла</string>
     <string name="theme_dark">Темна</string>
     <string name="set_about">MDM Android %1$s · рушій Mister Download Manager</string>
+    <string name="open">Відкрити</string>
+    <string name="share">Поділитись</string>
+    <string name="more">Ще</string>
+    <string name="pause_all">Пауза для всіх</string>
+    <string name="resume_all">Продовжити всі</string>
+    <string name="clear_finished">Прибрати завершені</string>
+    <string name="search">Пошук</string>
+    <string name="filter_all">Усі</string>
+    <string name="filter_active">Активні</string>
+    <string name="filter_done">Завершені</string>
+    <string name="filter_torrents">Торенти</string>
+    <string name="nothing_found">Нічого не знайдено</string>
+    <string name="remove_title">Видалити завантаження?</string>
+    <string name="remove_list">Зі списку</string>
+    <string name="remove_with_file">Разом із файлом</string>
+    <string name="clip_offer">У буфері є посилання</string>
+    <string name="cant_open">Не вдалося відкрити файл</string>
+    <string name="set_clip">Посилання з буфера</string>
+    <string name="set_clip_hint">Пропонувати додати посилання, скопійоване перед відкриттям</string>
+    <string name="notif_done">Завантажено · %1$s</string>
+    <string name="notif_done_channel">Завершені завантаження</string>
 </resources>

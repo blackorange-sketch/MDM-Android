@@ -79,4 +79,25 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="set_about">MDM Android %1$s · Mister Download Manager engine</string>
+    <string name="open">Open</string>
+    <string name="share">Share</string>
+    <string name="more">More</string>
+    <string name="pause_all">Pause all</string>
+    <string name="resume_all">Resume all</string>
+    <string name="clear_finished">Clear finished</string>
+    <string name="search">Search</string>
+    <string name="filter_all">All</string>
+    <string name="filter_active">Active</string>
+    <string name="filter_done">Finished</string>
+    <string name="filter_torrents">Torrents</string>
+    <string name="nothing_found">Nothing found</string>
+    <string name="remove_title">Remove this download?</string>
+    <string name="remove_list">From the list</string>
+    <string name="remove_with_file">With the file</string>
+    <string name="clip_offer">There is a link on the clipboard</string>
+    <string name="cant_open">Could not open the file</string>
+    <string name="set_clip">Link from the clipboard</string>
+    <string name="set_clip_hint">Offer to add a link copied before the app opened</string>
+    <string name="notif_done">Downloaded · %1$s</string>
+    <string name="notif_done_channel">Finished downloads</string>
 </resources>

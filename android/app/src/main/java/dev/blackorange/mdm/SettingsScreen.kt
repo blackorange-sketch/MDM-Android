@@ -123,6 +123,8 @@ fun SettingsScreen(onBack: () -> Unit) {
             Toggle(R.string.set_wifi, R.string.set_wifi_hint, Prefs.wifiOnly) { Prefs.putWifiOnly(it) }
             Toggle(R.string.set_noseed, R.string.set_noseed_hint, Prefs.noSeed) { Prefs.putNoSeed(it) }
 
+            Toggle(R.string.set_clip, R.string.set_clip_hint, Prefs.clip) { Prefs.putClip(it) }
+
             Section(R.string.set_look)
             Row(
                 Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
