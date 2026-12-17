@@ -64,3 +64,26 @@ jobs:
         with:
           name: MDM-apk
           path: android/app/build/outputs/apk/release/*.apk
+
+  release:
+    name: GitHub Release
+    needs: apk
+    if: github.event_name == 'push' && github.ref == 'refs/heads/skeleton'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MDM-apk
+          path: apk
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v0.2.${{ github.run_number }}"
+          cp apk/*.apk "MDM-Android-${tag}.apk"
+          gh release create "$tag" "MDM-Android-${tag}.apk" \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "MDM Android ${tag#v}" \
+            --notes "Signed with the project's fixed key: installs over the previous release. Commit: ${{ github.sha }}"
